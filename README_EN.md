@@ -2,11 +2,11 @@
   <img src="assets/banner.png" alt="lanjuanAI Single-GPU Real-Time Live Engine" width="100%">
 </p>
 
-<h1 align="center">Go Live from a Home PC: Real-Time Live Streaming on a Single 12GB / 16GB GPU</h1>
+<h1 align="center">Open-Source Local AI Streamer &amp; Live Avatar on a Single 12GB / 16GB Consumer GPU</h1>
 
 <p align="center">
-  <b>No multi-GPU cluster, no cloud server farm — a source-available (non-commercial) real-time live streaming & interactive avatar engine for consumer gaming GPUs.</b><br>
-  Real-time talking · streaming output · auto chat replies · dancing & singing from a prompt · seamless frame transitions | by lanjuanAI
+  <b>No multi-GPU cluster, no cloud server farm — a source-available (non-commercial) local AI streamer, live avatar &amp; digital human live streaming engine for home gaming GPUs.</b><br>
+  Real-time talking · streaming output · live chat &amp; danmaku replies · dancing &amp; singing from a prompt · 24/7 OBS / RTMP streaming | by 懒卷AI (lanjuanAI)
 </p>
 
 <p align="center">
@@ -131,6 +131,23 @@ python scripts/live_stream.py --mode interactive \
 ```
 
 Open `http://localhost:7860` in your browser to start.
+
+---
+
+## FAQ (Local AI Streamer, OBS & Commercial Licensing)
+
+**How do I run an open-source local AI streamer / live avatar on a single 12GB consumer GPU?**
+Clone this repository, install dependencies, and run `scripts/download_models.py` to fetch the official upstream weights (`SoulX-FlashHead-1_3B Pro` for Mode 1 real-time talking, or `MiniMax-H3` + `Wan2GP` / `mmgp` offloading for Mode 2 interactive actions). Launch `python app.py` for the local WebUI or `scripts/live_stream.py` for persistent RTMP output.
+
+**Can it connect to OBS for 24/7 live streaming and real-time chat replies?**
+Yes. Both modes pipe into a single persistent FFmpeg RTMP stream (`ContinuousRTMPSink`) compatible with OBS, Twitch, YouTube Live, TikTok, Bilibili, and Douyin. Mode 2 keeps `WanGPSession` resident in standby and anchors every clip to the same start/end portrait (`SE` mode), so incoming viewer chat replies and prompted actions (singing, dancing, props) insert seamlessly without disconnecting or flashing black.
+
+**What GPUs are supported? Can I run it on an 8GB GPU?**
+A single **12GB+ NVIDIA CUDA GPU** (RTX 4070 / 4070 Ti / 5070 / 5080 / 4090 / 5090) is required. 8GB GPUs (such as RTX 4060 8GB) do not have enough VRAM; if you have no GPU or need higher framerates, use [lanjuanAI Cloud](https://pdd.lanjuan.xin/ai/#/enterprise).
+
+**Open-source local edition vs. lanjuanAI Cloud: which should I choose?**
+- Choose the **local open-source edition** for personal learning, academic research, or non-profit testing on your own 12GB+ GPU.
+- Choose [**lanjuanAI Cloud**](https://pdd.lanjuan.xin/ai/#/enterprise) (from **¥3.98/hour**, zero GPU needed) for **legal commercial live streaming**, watermark-free branding, and multi-GPU **720P 48fps / 1080P 60fps** ultra-smooth real-time interaction.
 
 ---
 
