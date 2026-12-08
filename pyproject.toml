@@ -23,7 +23,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://pdd.lanjuan.xin/ai/#/enterprise"
-Repository = "https://github.com/lanjuanAI/12GB-Realtime-Live"
+Repository = "https://github.com/lanjuanAI/12GB-Realtime-Live-Avatar"
 
 [tool.setuptools.packages.find]
 include = ["lanjuan*"]

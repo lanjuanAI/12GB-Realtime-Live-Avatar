@@ -162,8 +162,8 @@
 - 系统级 **Git** 与 **FFmpeg**（确保 `git`、`ffmpeg`、`ffprobe` 已加入系统 PATH）
 
 ```bash
-git clone https://github.com/lanjuanAI/12GB-Realtime-Live.git
-cd 12GB-Realtime-Live
+git clone https://github.com/lanjuanAI/12GB-Realtime-Live-Avatar.git
+cd 12GB-Realtime-Live-Avatar
 pip install -r requirements.txt
 
 # 克隆上游推理仓库、安装上游依赖并拉取官方权重（本仓库不含任何模型权重）

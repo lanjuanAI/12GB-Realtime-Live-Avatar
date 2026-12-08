@@ -113,8 +113,8 @@ Zero GPU, zero setup, **full commercial license included**, built right into the
 - System **Git** and **FFmpeg** (`git`, `ffmpeg`, and `ffprobe` on PATH)
 
 ```bash
-git clone https://github.com/lanjuanAI/12GB-Realtime-Live.git
-cd 12GB-Realtime-Live
+git clone https://github.com/lanjuanAI/12GB-Realtime-Live-Avatar.git
+cd 12GB-Realtime-Live-Avatar
 pip install -r requirements.txt
 
 # Clone upstream inference repos, install upstream dependencies, and fetch official weights
