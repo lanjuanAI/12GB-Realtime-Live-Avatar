@@ -1,0 +1,37 @@
+# 懒卷AI 模式二 · 单卡互动直播配置（12GB / 16GB 单卡，原版 MiniMax-H3 + 量化 + 4步加速）
+# 仅限非商业学习与研究，严禁未经授权商用。详见 LICENSE。
+
+wangp_dir: third_party/Wan2GP
+checkpoints_dir: models/minimax_h3/ckpts
+loras_dir: models/minimax_h3/loras
+
+device: cuda:0
+# 显存/内存分阶段自动搬运档位：
+#   4 = 12GB 显存推荐（激进搬运）
+#   3 = 16GB 显存推荐
+#   2 = 24GB+ 显存推荐
+memory_profile: 4
+vram_budget_gb: 11.0
+attention_mode: sage2
+
+# 原版 H3 + INT8 / NVFP4 + 4 步加速 LoRA
+model_type: minimax_h3_fl2va_pruned
+quantization_config: nvfp4_awq,bf16   # RTX 40 系如不支持 nvfp4，请改为 int8_convrot,bf16
+transformer_quantization: int8
+text_encoder_quant: qwen3vl_quantized # 12GB 卡务必选用量化版 Qwen3-VL 文字模型
+turbo_lora: minimax_h3_lightx2v_fl2v_turbo_4step_alpha8_v1.2_768p_bf16.safetensors
+num_inference_steps: 4
+flow_shift: 6.0
+guidance_scale: 1.0
+audio_guidance_scale: 1.0
+
+# 原生分辨率按显卡自选（12G/16G 建议 480x832，32G 可选 576x1024）
+native_width: 480
+native_height: 832
+output_width: 1080
+output_height: 1920
+fps: 24
+seed: 42
+
+# 开播时保持模型常驻待命，收到弹幕立即响应生成并首尾帧无缝插播
+keep_resident: true

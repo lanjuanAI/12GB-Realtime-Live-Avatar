@@ -1,0 +1,96 @@
+# 懒卷AI 非商业许可协议（lanjuanAI Non-Commercial License）
+
+版本：1.0　　发布日期：2026-12-08
+
+> 本协议以中文版本为准，英文译本（见文末）仅供参考；两者不一致时以中文为准。
+
+本《懒卷AI 非商业许可协议》（下称“本协议”）由 **广州市懒卷商贸有限公司**（下称“许可方”，品牌名“懒卷AI”，英文名“lanjuanAI”）与行使本协议项下权利的个人或单位（下称“被许可方”）订立。被许可方一旦下载、安装、使用、复制、修改、分发或运行本项目任何部分，即视为同意本协议全部条款。
+
+## 第一条　定义
+
+1. **“本项目”**：许可方在本代码仓库中明确发布的源代码、脚本、配置文件、文档、示例素材及其他材料。仓库中未由许可方明确发布的内容（包括第三方模型权重）不属于本项目。
+2. **“衍生作品”**：对本项目进行修改、移植、翻译、改编或在本项目基础上开发形成的作品。
+3. **“输出内容”**：使用本项目或衍生作品生成的视频、图像、音频等内容。
+4. **“非商业用途”**：仅限于个人学习、学术研究、非盈利性技术评测与个人内部测试，且不以直接或间接获取经济利益、商业引流、品牌推广或商业变现为目的的使用。
+5. **“商业用途”**：任何不属于非商业用途的使用，包括但不限于：用于任何商业直播、直播带货、打赏/会员/广告变现、引流获客、企业或个体户宣传、对外提供 SaaS / API / 托管或代开播服务、打包售卖（如“一键整合包”“付费部署”“付费课程附带分发”）以及面向第三方提供任何收费或营利相关服务。
+6. **“品牌水印”**：本项目在输出内容中烧录的“懒卷AI”字样。
+7. **“AI 生成标识”**：本项目在输出内容中烧录的“AI生成”字样，以及相关元数据标识。
+
+## 第二条　授权范围（仅限非商业用途）
+
+在被许可方严格遵守本协议的前提下，许可方授予被许可方一项全球范围内、非独占、不可转让、免许可费的许可，**仅限于非商业用途**下：
+
+1. 下载、安装、运行和使用本项目；
+2. 复制、修改本项目，并制作衍生作品；
+3. 在遵守第三条且同样仅限非商业用途的前提下，分发本项目及衍生作品。
+
+## 第三条　署名义务
+
+1. **界面署名**：任何基于本项目或衍生作品、对外展示或分发的软件、网页或演示，须在用户界面的显著位置标注“懒卷AI”或“Powered by lanjuanAI”。
+2. **分发署名**：再分发本项目或衍生作品时，须（a）附带本协议全文，且不得放宽本协议的非商业限制；（b）保留全部版权、商标及署名声明；（c）显著说明所做修改；（d）在文档的合理位置写明：“本项目基于懒卷AI（lanjuanAI）开源实时直播引擎，仅限非商业用途”。
+3. 不得删除、遮挡或篡改本项目中的任何版权声明、署名声明或本协议文本。
+
+## 第四条　品牌水印与 AI 生成标识
+
+1. **AI 生成标识**：被许可方**在任何情况下**均不得移除、遮挡、弱化或篡改 AI 生成标识。此项义务同时源于《人工智能生成合成内容标识办法》等法律法规的要求。
+2. **品牌水印**：未取得许可方书面商业授权的，被许可方不得移除、遮挡、弱化或篡改品牌水印。
+
+## 第五条　严禁未经授权的商业使用
+
+**本项目及任何衍生作品一律禁止用于任何商业用途。** 未经许可方事先书面商业授权，被许可方不得将本项目、衍生作品或其输出内容用于任何商业用途，包括但不限于：
+
+1. 任何形式的商业直播、带货直播、打赏变现、商业引流、广告推广或企业/商家运营；
+2. 提供托管服务、SaaS、API、云端直播、代开播、多租户平台或任何第三方商业服务；
+3. 将本项目或衍生作品打包、换皮、改名售卖，或以“一键整合包”“付费安装部署”“付费社群/课程配套工具”等形式收费；
+4. 去除品牌水印或以自有品牌白标使用。
+
+**合法商用途径**：如需用于商业直播或任何商业用途，请直接使用 **[懒卷AI 云端服务](https://pdd.lanjuan.xin/ai/#/enterprise)**（自带完整商用授权），或按第十条联系许可方另行签署书面商业授权协议。
+
+## 第六条　使用限制
+
+被许可方不得、也不得允许任何第三方：
+
+1. 违反中华人民共和国或使用地法律法规使用本项目；
+2. 未经权利人同意，使用他人肖像、声音或身份生成内容，或冒充他人进行直播、宣传、交易；
+3. 生成或传播色情、暴力、诈骗、虚假宣传、侵害未成年人或其他违法有害内容；
+4. 在依法需要标识或披露的场合，将输出内容冒充为真人实拍；
+5. 规避、禁用或削弱本项目内置的安全机制、AI 生成标识或品牌水印；
+6. 侵犯许可方或任何第三方的知识产权、隐私权或其他合法权益。
+
+## 第七条　第三方组件
+
+本项目可能调用或引导下载第三方模型、权重与代码（详见 `THIRD_PARTY_NOTICES.md`）。**本项目不包含、也不分发任何第三方模型权重。** 被许可方使用第三方组件的权利和义务，以该组件自身的许可协议为准；第三方许可协议另有限制（例如地域限制、署名要求、禁止用输出训练其他模型等）的，被许可方须同时遵守。
+
+## 第八条　知识产权与商标
+
+1. 本项目的著作权归许可方所有。在遵守本协议的前提下，被许可方对其自行制作的衍生作品中由其独立创作的部分享有权利，但相关衍生作品整体仍受本协议非商业条款约束。
+2. 本协议不授予任何商标权。除第三条要求的署名外，未经书面许可，不得使用“懒卷AI”“lanjuanAI”名称、标识或易混淆标识进行宣传，也不得暗示与许可方存在合作或背书关系。
+3. 许可方对被许可方在非商业用途下生成的输出内容不主张所有权；输出内容及其使用后果由被许可方自行负责。
+
+## 第九条　免责、终止与法律适用
+
+1. 本项目按“现状”提供，许可方不作任何明示或默示保证，不对因使用本项目产生的任何直接或间接损失承担责任，法律另有强制规定的除外。
+2. 被许可方违反本协议的，许可方可书面通知其在 30 日内纠正；逾期未纠正，或违反第四条、第五条、第六条的，本协议授权立即自动终止，许可方并保留依法追究侵权及赔偿责任的权利。授权终止后，被许可方须立即停止使用、分发本项目及衍生作品，并删除全部副本。
+3. 本协议适用中华人民共和国法律（不含冲突法规则）。因本协议产生的争议，提交许可方住所地有管辖权的人民法院诉讼解决。
+
+## 第十条　联系方式
+
+- 技术交流：1361705661@qq.com
+- 商业授权 / 去水印白标 / 私有化部署：1361705661@qq.com
+- 官方网站与云端商用入口：https://pdd.lanjuan.xin/ai/#/enterprise
+
+---
+
+# lanjuanAI Non-Commercial License (English translation, for reference only)
+
+Version 1.0. The Chinese version prevails in case of any inconsistency.
+
+1. **Non-Commercial Grant Only.** Subject to this License, Guangzhou Lanjuan Trading Co., Ltd. (广州市懒卷商贸有限公司) ("lanjuanAI") grants you a worldwide, non-exclusive, non-transferable, royalty-free license to use, copy, modify and distribute the Project **strictly for non-commercial purposes** (personal learning, academic research, and non-profit evaluation).
+2. **Commercial Use Prohibited.** Any commercial use of the Project, Derivative Works, or Outputs without prior written commercial authorization from lanjuanAI is strictly prohibited — including commercial live streaming, e-commerce selling, monetization/tips/ads, traffic acquisition, hosted services (SaaS / API / streaming-as-a-service), selling repackaged builds / "one-click" bundles / paid deployment services, or white-labeling / removing the brand watermark. For commercial use, please use **lanjuanAI Cloud** (https://pdd.lanjuan.xin/ai/#/enterprise) or contact us for a commercial license.
+3. **Attribution.** Any public-facing software, web page or demo based on the Project must prominently display "懒卷AI" or "Powered by lanjuanAI" in its user interface. Redistributions must include this License with its non-commercial terms intact, keep all notices, state modifications, and include the notice "Based on lanjuanAI open-source real-time live engine (Non-Commercial Use Only)."
+4. **Watermarks.** You must never remove, obscure or alter the "AI生成" (AI-generated) label or the "懒卷AI" brand watermark without written commercial authorization.
+5. **Restrictions.** No unlawful use; no use of another person's likeness, voice or identity without consent; no impersonation, fraud, pornography, violence or harm to minors; no presenting outputs as real footage where disclosure is required; no circumventing safety features or labels.
+6. **Third-party components** are governed by their own licenses (see THIRD_PARTY_NOTICES.md). The Project contains no third-party model weights.
+7. **Trademarks.** No trademark rights are granted except for the attribution above.
+8. **Disclaimer & termination.** Provided "AS IS". Any breach of Sections 2, 4 or 5 terminates this License immediately. Governed by the laws of the People's Republic of China; disputes go to the competent court at lanjuanAI's domicile.
+9. **Contact.** Tech & Commercial Licensing / On-Premise: 1361705661@qq.com · Cloud & Website: https://pdd.lanjuan.xin/ai/#/enterprise

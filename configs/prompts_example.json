@@ -1,0 +1,20 @@
+{
+  "note": "以下仅为 3 条通用演示提示词示例（首尾帧自动锚定同一底图实现无缝衔接），不包含商业提示词库。",
+  "examples": [
+    {
+      "id": "demo_talk",
+      "category": "日常口播",
+      "prompt": "A host in a warm indoor studio speaks naturally to the camera with clear lip movement, gentle blinking, and relaxed posture, returning smoothly to the starting pose at the end."
+    },
+    {
+      "id": "demo_wave_dance",
+      "category": "挥手与轻快舞蹈",
+      "prompt": "A host smiles brightly at the camera, waves cheerfully with both hands, performs a light rhythmic dance with natural upper-body sway, and smoothly returns to the starting pose."
+    },
+    {
+      "id": "demo_sing",
+      "category": "节奏唱歌互动",
+      "prompt": "A host sings expressively to the camera with synced lip movement, gentle head rhythm, and warm hand gestures, finishing smoothly back at the starting pose."
+    }
+  ]
+}

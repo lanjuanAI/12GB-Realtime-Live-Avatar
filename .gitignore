@@ -1,0 +1,24 @@
+# ---- 密钥与私有配置：永远不进开源仓 ----
+.env
+.env.*
+*.key
+*.pem
+*token*
+*secret*
+autodl*.json
+configs/private/
+# ---- 模型权重：一律由下载脚本拉取 ----
+*.safetensors
+*.pth
+*.ckpt
+*.bin
+*.onnx
+models/
+ckpts/
+weights/
+# ---- 输出与缓存 ----
+outputs/
+*.mp4
+!assets/*.mp4
+__pycache__/
+.torchinductor_cache/

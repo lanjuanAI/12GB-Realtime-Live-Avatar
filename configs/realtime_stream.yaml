@@ -1,0 +1,29 @@
+# 懒卷AI 模式一 · 单卡实时口播配置（12GB+ RTX 40/50 系）
+# 仅限非商业学习与研究，严禁未经授权商用。详见 LICENSE。
+
+flashhead_repo: third_party/SoulX-FlashHead
+taehv_repo: third_party/taehv
+checkpoint_dir: models/SoulX-FlashHead-1_3B
+wav2vec_dir: models/wav2vec2-base-960h
+lighttae_path: models/fast_vae/lighttaew2_1_v2.safetensors
+
+device: cuda:0
+native_width: 384
+native_height: 672
+output_width: 1080
+output_height: 1920
+fps: 25
+
+# 固定 33 帧切片 + 原厂 4 步（避开上游 3 步发灰问题）
+frame_num: 33
+motion_frames_num: 5
+sampling_steps: 4
+shift: 5.0
+seed: 42
+
+# RTX 40/50 系开启原生 FP8 + LightTAE 快速解码
+use_fp8: true
+use_lighttae: true
+
+# 可选：bicubic（零额外依赖）或 nvvfx（需自行安装 NVIDIA Video Effects SDK）
+upscale_backend: bicubic

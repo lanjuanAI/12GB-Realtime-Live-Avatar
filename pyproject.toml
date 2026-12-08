@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lanjuan-realtime-live"
+version = "1.0.0"
+description = "懒卷AI 单卡 12G/16G 实时直播与互动引擎（非商业开源版）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+  { name = "广州市懒卷商贸有限公司（懒卷AI / lanjuanAI）", email = "1361705661@qq.com" }
+]
+dependencies = [
+  "numpy>=1.26.0",
+  "pillow>=10.0.0",
+  "pyyaml>=6.0.1",
+  "safetensors>=0.4.3",
+  "soundfile>=0.12.1",
+  "gradio>=4.44.0",
+]
+
+[project.urls]
+Homepage = "https://pdd.lanjuan.xin/ai/#/enterprise"
+Repository = "https://github.com/lanjuanAI/12GB-Realtime-Live"
+
+[tool.setuptools.packages.find]
+include = ["lanjuan*"]
+
+[tool.setuptools.package-data]
+lanjuan = ["assets/fonts/*.otf"]
