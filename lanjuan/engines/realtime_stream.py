@@ -7,12 +7,13 @@
 - 整句 once 音频编码（避免短窗切碎造成口型脱拍）；
 - 原厂 4 步流式采样（避开上游 3 步发灰缺陷）；
 - Ada / Blackwell 原生 FP8 线性层加速 + LightTAE 快速解码；
-- 逐帧实时超分至目标分辨率（最高 1080×1920）并强制烧录「懒卷AI + AI生成」水印；
-- 帧级流式产出，可直接写入 MP4 或实时推送至 FFmpeg / RTMP 直播流。
+- 跨句连续流式生成自动去除 5 帧重叠缓冲，确保句间无缝不回跳；
+- 逐帧输出最高 1080×1920（默认双三次插值，可选装 NVIDIA VFX SDK 开启 AI 超分）并强制烧录「懒卷AI + AI生成」水印。
 """
 from __future__ import annotations
 
 import logging
+import shutil
 import subprocess
 import sys
 import types
@@ -25,6 +26,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from ..config import resolve_repo_path
 from ..watermark import Watermarker
 
 LOG = logging.getLogger(__name__)
@@ -53,7 +55,7 @@ def _install_single_gpu_stubs() -> None:
 
 
 class NativeFP8Linear(nn.Module):
-    """面向 RTX 40 / 50 系的原生 FP8 线性层（自动 16 行对齐）。"""
+    """面向 RTX 40 / 50 系的原生 FP8 线性层（自动 16 行对齐，兼容多版本 PyTorch 与任意 bias 精度）。"""
 
     def __init__(self, linear: nn.Linear) -> None:
         super().__init__()
@@ -61,7 +63,10 @@ class NativeFP8Linear(nn.Module):
         scale_w = (weight.abs().amax() / 448.0).clamp(min=1e-12)
         self.register_buffer("w_fp8_t", (weight / scale_w).to(torch.float8_e4m3fn).t())
         self.register_buffer("sw", scale_w.float())
-        self.bias = nn.Parameter(linear.bias.detach().clone()) if linear.bias is not None else None
+        if linear.bias is not None:
+            self.bias = nn.Parameter(linear.bias.detach().to(torch.bfloat16).clone())
+        else:
+            self.bias = None
         self.in_features = linear.in_features
         self.out_features = linear.out_features
 
@@ -70,23 +75,29 @@ class NativeFP8Linear(nn.Module):
         x2d = x.reshape(-1, orig_shape[-1])
         rows = x2d.shape[0]
         if rows < 64 or (self.in_features % 16 != 0) or (self.out_features % 16 != 0):
-            return F.linear(x, self.w_fp8_t.t().to(x.dtype) * self.sw.to(x.dtype), self.bias)
+            w_cast = self.w_fp8_t.t().to(x.dtype) * self.sw.to(x.dtype)
+            b_cast = self.bias.to(x.dtype) if self.bias is not None else None
+            return F.linear(x, w_cast, b_cast)
         pad = (-rows) % 16
         if pad:
             x2d = F.pad(x2d, (0, 0, 0, pad))
         scale_x = (x2d.abs().amax().float() / 448.0).clamp(min=1e-12)
         x_fp8 = (x2d / scale_x.to(x2d.dtype)).to(torch.float8_e4m3fn)
-        out = torch._scaled_mm(
+        bias_bf16 = self.bias.to(torch.bfloat16) if self.bias is not None else None
+        res = torch._scaled_mm(
             x_fp8,
             self.w_fp8_t,
             scale_a=scale_x,
             scale_b=self.sw,
-            bias=self.bias,
+            bias=bias_bf16,
             out_dtype=torch.bfloat16,
             use_fast_accum=True,
         )
+        out = res[0] if isinstance(res, tuple) else res
         if pad:
             out = out[:rows]
+        if out.dtype != x.dtype:
+            out = out.to(x.dtype)
         return out.reshape(*orig_shape[:-1], self.out_features)
 
 
@@ -154,6 +165,8 @@ class RealtimeStreamConfig:
 
 def load_audio_pcm_16k(audio_path: str | Path) -> tuple[np.ndarray, float]:
     """用 FFmpeg 读取任意常见音频为 16kHz 单声道 float32 PCM，并返回真实时长（秒）。"""
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError("系统未安装 `ffmpeg` 或未加入 PATH，请先安装 FFmpeg。")
     pcm_bytes = subprocess.check_output(
         [
             "ffmpeg",
@@ -192,6 +205,7 @@ class RealtimeStreamEngine:
         self.device = torch.device(cfg.device if torch.cuda.is_available() else "cpu")
         self.pipe = None
         self._portrait_path: Path | None = None
+        self._has_emitted_first_chunk: bool = False
         self._watermarker = Watermarker(cfg.output_width, cfg.output_height)
         self._vsr = None
 
@@ -204,7 +218,7 @@ class RealtimeStreamEngine:
 
         _install_single_gpu_stubs()
         for repo_dir in (self.cfg.flashhead_repo, self.cfg.taehv_repo):
-            p = Path(repo_dir).resolve()
+            p = resolve_repo_path(repo_dir)
             if p.exists() and str(p) not in sys.path:
                 sys.path.insert(0, str(p))
 
@@ -212,18 +226,19 @@ class RealtimeStreamEngine:
             from flash_head.src.pipeline import flash_head_pipeline as fhp
         except ImportError as exc:
             raise ImportError(
-                "未找到 SoulX-FlashHead 代码库。请先运行 `python scripts/download_models.py --mode realtime` "
-                "并在配置中设置 flashhead_repo 路径。"
+                "未找到 SoulX-FlashHead 代码库。请先运行 `python scripts/download_models.py --mode realtime --install-deps`。"
             ) from exc
 
         fhp.COMPILE_MODEL = False
         fhp.COMPILE_VAE = False
 
+        ckpt_dir = resolve_repo_path(self.cfg.checkpoint_dir)
+        w2v_dir = resolve_repo_path(self.cfg.wav2vec_dir)
         LOG.info("正在加载模式一 FlashHead Pro 到 %s ...", self.device)
         pipe = fhp.FlashHeadPipeline(
-            checkpoint_dir=str(Path(self.cfg.checkpoint_dir).resolve()),
+            checkpoint_dir=str(ckpt_dir),
             model_type="pro",
-            wav2vec_dir=str(Path(self.cfg.wav2vec_dir).resolve()),
+            wav2vec_dir=str(w2v_dir),
             device=self.device,
             use_usp=False,
         )
@@ -240,7 +255,7 @@ class RealtimeStreamEngine:
             else:
                 LOG.warning("当前显卡算力 SM%d%d 不支持原生 FP8，回退 BF16 运行（可能达不到实时）。", major, minor)
 
-        lighttae_file = Path(self.cfg.lighttae_path).resolve()
+        lighttae_file = resolve_repo_path(self.cfg.lighttae_path)
         if self.cfg.use_lighttae and lighttae_file.is_file():
             from taehv import TAEHV
 
@@ -262,17 +277,18 @@ class RealtimeStreamEngine:
             self._vsr = vsr
             LOG.info("已启用可选 NVIDIA VSR 实时超分 -> %dx%d。", self.cfg.output_width, self.cfg.output_height)
         except Exception as exc:
-            LOG.warning("未检测到 NVIDIA VFX SDK（%s），自动回退 PyTorch 双三次超分。", exc)
+            LOG.warning("未检测到 NVIDIA VFX SDK（%s），自动回退 PyTorch 双三次插值。", exc)
             self._vsr = None
 
     def set_portrait(self, portrait_path: str | Path) -> None:
-        """设置并编码形象首帧。"""
+        """设置并编码形象首帧，重置跨句流式状态。"""
         if self.pipe is None:
             self.load()
-        p = Path(portrait_path).resolve()
+        p = resolve_repo_path(portrait_path)
         if not p.is_file():
             raise FileNotFoundError(f"形象底图不存在: {p}")
         self._portrait_path = p
+        self._has_emitted_first_chunk = False
         self.pipe.prepare_params(
             cond_image_path_or_dir=str(p),
             target_size=(self.cfg.native_height, self.cfg.native_width),
@@ -286,7 +302,7 @@ class RealtimeStreamEngine:
         )
 
     def _upscale_frame(self, frame_chw_01: torch.Tensor) -> np.ndarray:
-        """将单帧 [3, H, W] float(0..1) 实时超分到输出分辨率，并烧录强制水印。"""
+        """将单帧 [3, H, W] float(0..1) 放大/超分到输出分辨率，并烧录强制水印。"""
         if self._vsr is not None:
             res = self._vsr.run(frame_chw_01.contiguous())
             torch.cuda.synchronize()
@@ -310,10 +326,10 @@ class RealtimeStreamEngine:
         *,
         reset_state: bool = False,
     ) -> Iterator[np.ndarray]:
-        """按实际音频时长流式逐帧产出 RGB uint8 画面（已烧录懒卷AI + AI生成水印）。"""
+        """按实际音频时长流式逐帧产出 RGB uint8 画面（跨句自动去除 5 帧重叠，已烧录强制水印）。"""
         if self.pipe is None:
             self.load()
-        portrait = Path(portrait_path).resolve()
+        portrait = resolve_repo_path(portrait_path)
         if self._portrait_path != portrait or reset_state:
             self.set_portrait(portrait)
 
@@ -323,7 +339,13 @@ class RealtimeStreamEngine:
 
         # 整句 once 编码，保证对口型零偏移
         emb = self.pipe.preprocess_audio(pcm, sr=16000, fps=self.cfg.fps)
-        block_count = 1 + max(0, (valid_frames - self.cfg.frame_num + stride - 1) // stride)
+
+        # 首句第 0 块可输出完整 frame_num 帧；后续句（reset_state=False）每块都需裁掉前 motion_frames_num 帧重叠
+        if not self._has_emitted_first_chunk:
+            block_count = 1 + max(0, (valid_frames - self.cfg.frame_num + stride - 1) // stride)
+        else:
+            block_count = max(1, (valid_frames + stride - 1) // stride)
+
         compute_frames = self.cfg.frame_num + (block_count - 1) * stride
         indices = torch.arange(compute_frames, device=self.device).unsqueeze(1)
         neighbors = torch.arange(-2, 3, device=self.device).unsqueeze(0)
@@ -335,17 +357,29 @@ class RealtimeStreamEngine:
             offset = idx * stride
             audio_slice = context[offset : offset + self.cfg.frame_num].unsqueeze(0).contiguous()
             gen = self.pipe.generate(audio_slice)
-            drop = self.cfg.motion_frames_num if idx > 0 else 0
+            drop = self.cfg.motion_frames_num if self._has_emitted_first_chunk else 0
             take = min(self.cfg.frame_num - drop, valid_frames - emitted)
+            self._has_emitted_first_chunk = True
+            if take <= 0:
+                break
             clipped = _crop_to_aspect(gen[:, drop : drop + take], self.cfg.output_width, self.cfg.output_height)
             frames_01 = ((clipped + 1.0) * 0.5).clamp_(0.0, 1.0).float()
             for fr in frames_01.unbind(1):
                 yield self._upscale_frame(fr)
             emitted += take
 
-    def render_to_mp4(self, portrait_path: str | Path, audio_path: str | Path, output_mp4: str | Path) -> Path:
-        """将流式帧与原声直接封装为带水印的 MP4 成片。"""
-        out_path = Path(output_mp4).resolve()
+    def render_to_mp4(
+        self,
+        portrait_path: str | Path,
+        audio_path: str | Path,
+        output_mp4: str | Path,
+        *,
+        reset_state: bool = True,
+    ) -> Path:
+        """将流式帧与原声封装为带水印的 MP4 成片。"""
+        if shutil.which("ffmpeg") is None:
+            raise RuntimeError("系统未安装 `ffmpeg` 或未加入 PATH。")
+        out_path = resolve_repo_path(output_mp4)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         cmd = [
             "ffmpeg",
@@ -392,7 +426,7 @@ class RealtimeStreamEngine:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         assert proc.stdin is not None
         try:
-            for rgb_frame in self.stream_frames(portrait_path, audio_path, reset_state=True):
+            for rgb_frame in self.stream_frames(portrait_path, audio_path, reset_state=reset_state):
                 proc.stdin.write(rgb_frame.tobytes())
         finally:
             proc.stdin.close()
@@ -405,5 +439,6 @@ class RealtimeStreamEngine:
             self._vsr.close()
             self._vsr = None
         self.pipe = None
+        self._has_emitted_first_chunk = False
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

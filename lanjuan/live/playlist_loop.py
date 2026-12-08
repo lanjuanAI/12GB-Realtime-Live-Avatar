@@ -1,17 +1,18 @@
 # Copyright (c) 2026 广州市懒卷商贸有限公司（懒卷AI / lanjuanAI）. All rights reserved.
 # Licensed under the lanjuanAI Non-Commercial License. See LICENSE.
-"""模式二直播轮播与无缝弹幕插播调度器（基础 FIFO 开源版）。
+"""模式二直播轮播、常驻弹幕插播与单条常驻 FFmpeg 不断流 RTMP 推流管道。
 
-工作原理：
-1. 开播前将锚定同一首尾帧的预制素材（口播、日常回复、跳舞、唱歌）放入素材目录；
-2. 开播后轮播循环播放预制素材，确保直播不断流；
-3. 模型常驻后台线程监听弹幕/动作队列，收到新请求立刻按 FIFO 顺序生成首尾无缝衔接的片段；
-4. 新片段一旦完成，立刻排入下一播位无缝接力播放，播放完毕后自动回归预制库轮播。
+核心设计：
+1. PlaylistLiveController：轮播预制素材库，常驻后台线程按 FIFO 生成弹幕/动作片，完成后自动排入下一播位；
+2. ContinuousRTMPSink：维护**唯一一条常驻 FFmpeg 推流主进程**（stdin 接收统一参数的 MPEG-TS 流），
+   每播完一段成片无缝向同一管道喂入下一段（若缺音轨自动补齐等长静音），
+   彻底避免每段重启 FFmpeg 引起的断流、黑屏与重连。
 """
 from __future__ import annotations
 
 import logging
 import queue
+import shutil
 import subprocess
 import threading
 import time
@@ -57,6 +58,8 @@ class PlaylistLiveController:
         self._cursor = 0
         self._stop_event = threading.Event()
         self._worker_thread: threading.Thread | None = None
+        self._stream_stop_event = threading.Event()
+        self._stream_thread: threading.Thread | None = None
         self.reload_prebuilt()
 
     def reload_prebuilt(self) -> list[Path]:
@@ -141,67 +144,240 @@ class PlaylistLiveController:
         self._cursor += 1
         return "prebuilt", clip
 
+    def start_streaming(self, sink: "ContinuousRTMPSink") -> None:
+        """在后台线程中以单条常驻推流管道持续轮播 + 无缝插播弹幕回复。"""
+        if self._stream_thread is not None and self._stream_thread.is_alive():
+            return
+        self._stream_stop_event.clear()
+        sink.start()
+
+        def _loop() -> None:
+            try:
+                while not self._stream_stop_event.is_set():
+                    kind, clip = self.next_clip()
+                    LOG.info("持续推流当前播位 [%s]: %s", kind, clip.name)
+                    sink.feed_clip(clip, stop_event=self._stream_stop_event)
+            except Exception:
+                LOG.exception("持续推流循环异常中止")
+            finally:
+                sink.close()
+
+        self._stream_thread = threading.Thread(target=_loop, name="lanjuan-rtmp-loop", daemon=True)
+        self._stream_thread.start()
+
+    def stop_streaming(self) -> None:
+        self._stream_stop_event.set()
+        if self._stream_thread is not None:
+            self._stream_thread.join(timeout=8.0)
+            self._stream_thread = None
+
     def status(self) -> dict[str, int | bool]:
         return {
             "worker_alive": self._worker_thread is not None and self._worker_thread.is_alive(),
+            "streaming_alive": self._stream_thread is not None and self._stream_thread.is_alive(),
             "prebuilt_count": len(self._prebuilt_clips),
             "pending_requests": self._pending_requests.qsize(),
             "ready_replies": self._ready_replies.qsize(),
         }
 
     def stop(self) -> None:
+        self.stop_streaming()
         self._stop_event.set()
         if self._worker_thread is not None:
             self._worker_thread.join(timeout=5.0)
             self._worker_thread = None
 
 
-class RTMPStreamSink:
-    """将连续的 MP4 片段或原始 RGB 帧稳定推流至 RTMP（OBS / 本地流媒体服务器）。"""
+def _clip_has_audio(clip_path: Path) -> bool:
+    if shutil.which("ffprobe") is None:
+        return True
+    out = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=index",
+            "-of",
+            "csv=p=0",
+            str(clip_path),
+        ]
+    ).decode("utf-8").strip()
+    return bool(out)
 
-    def __init__(self, rtmp_url: str, width: int = 1080, height: int = 1920, fps: int = 24) -> None:
-        self.rtmp_url = rtmp_url
+
+class ContinuousRTMPSink:
+    """单条常驻 FFmpeg 不断流推流管道（基于持久 MPEG-TS stdin -> 单路 FLV/RTMP 输出）。
+
+    - 推流主进程全程只启动一次，多段视频无缝拼接喂入，绝不断流重连或黑屏；
+    - `output_target` 可为 `rtmp://...` 推流地址，也可为本地 `.flv` / `.mp4` 路径便于本地验证。
+    """
+
+    def __init__(
+        self,
+        output_target: str,
+        *,
+        width: int = 1080,
+        height: int = 1920,
+        fps: int = 24,
+        video_bitrate: str = "4500k",
+        realtime_pace: bool = True,
+    ) -> None:
+        self.output_target = output_target
         self.width = width
         self.height = height
         self.fps = fps
+        self.video_bitrate = video_bitrate
+        self.realtime_pace = realtime_pace
+        self._pub_proc: subprocess.Popen[bytes] | None = None
+        self._write_lock = threading.Lock()
 
-    def push_clip_blocking(self, clip_mp4: str | Path) -> None:
-        """按真实播放倍率将单段成片推送到 RTMP / FLV 端点（供持续管道外层串联调用）。"""
+    def start(self) -> None:
+        """启动唯一常驻的 FFmpeg 推流主进程。"""
+        if self._pub_proc is not None and self._pub_proc.poll() is None:
+            return
+        if shutil.which("ffmpeg") is None:
+            raise RuntimeError("系统未安装 `ffmpeg` 或未加入 PATH，请先安装 FFmpeg。")
+
+        is_rtmp = self.output_target.lower().startswith(("rtmp://", "rtmps://"))
+        out_format = ["-f", "flv"] if is_rtmp else []
         cmd = [
             "ffmpeg",
-            "-re",
+            "-y",
             "-v",
             "error",
-            "-i",
-            str(clip_mp4),
-            "-vf",
-            f"scale={self.width}:{self.height}:flags=lanczos,fps={self.fps}",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-tune",
-            "zerolatency",
-            "-b:v",
-            "4500k",
-            "-maxrate",
-            "5000k",
-            "-bufsize",
-            "9000k",
-            "-g",
-            str(self.fps * 2),
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-ar",
-            "48000",
-            "-ac",
-            "2",
-            "-b:a",
-            "128k",
+            *(["-re"] if self.realtime_pace else []),
+            "-fflags",
+            "+genpts+discardcorrupt",
             "-f",
-            "flv",
-            self.rtmp_url,
+            "mpegts",
+            "-i",
+            "pipe:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "copy",
+            "-bsf:a",
+            "aac_adtstoasc",
+            *out_format,
+            self.output_target,
         ]
-        subprocess.run(cmd, check=True)
+        self._pub_proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        LOG.info("单条常驻推流管道已启动 -> %s (%dx%d @ %dfps)", self.output_target, self.width, self.height, self.fps)
+
+    def feed_clip(self, clip_mp4: str | Path, *, stop_event: threading.Event | None = None) -> None:
+        """将单段成片规范化为统一 H.264 + AAC MPEG-TS 字节流并无缝写入常驻推流主进程。"""
+        if self._pub_proc is None or self._pub_proc.poll() is not None:
+            self.start()
+        assert self._pub_proc is not None and self._pub_proc.stdin is not None
+
+        clip_path = Path(clip_mp4).resolve()
+        has_audio = _clip_has_audio(clip_path)
+        if has_audio:
+            feeder_cmd = [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(clip_path),
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0",
+            ]
+        else:
+            feeder_cmd = [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(clip_path),
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=channel_layout=stereo:sample_rate=48000",
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-shortest",
+            ]
+
+        feeder_cmd.extend(
+            [
+                "-vf",
+                f"scale={self.width}:{self.height}:flags=lanczos,fps={self.fps}",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-tune",
+                "zerolatency",
+                "-b:v",
+                self.video_bitrate,
+                "-maxrate",
+                self.video_bitrate,
+                "-bufsize",
+                "9000k",
+                "-g",
+                str(self.fps * 2),
+                "-keyint_min",
+                str(self.fps * 2),
+                "-sc_threshold",
+                "0",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                "-b:a",
+                "128k",
+                "-f",
+                "mpegts",
+                "-mpegts_flags",
+                "+resend_headers",
+                "pipe:1",
+            ]
+        )
+
+        feeder = subprocess.Popen(feeder_cmd, stdout=subprocess.PIPE)
+        assert feeder.stdout is not None
+        try:
+            with self._write_lock:
+                while True:
+                    if stop_event is not None and stop_event.is_set():
+                        feeder.terminate()
+                        break
+                    chunk = feeder.stdout.read(65536)
+                    if not chunk:
+                        break
+                    self._pub_proc.stdin.write(chunk)
+                self._pub_proc.stdin.flush()
+        finally:
+            feeder.stdout.close()
+            feeder.wait()
+
+    def close(self) -> None:
+        if self._pub_proc is None:
+            return
+        try:
+            if self._pub_proc.stdin is not None:
+                self._pub_proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            self._pub_proc.wait(timeout=10.0)
+        except subprocess.TimeoutExpired:
+            self._pub_proc.kill()
+            self._pub_proc.wait()
+        self._pub_proc = None
+        LOG.info("常驻推流管道已安全关闭。")
+
+
+# 兼容别名
+RTMPStreamSink = ContinuousRTMPSink

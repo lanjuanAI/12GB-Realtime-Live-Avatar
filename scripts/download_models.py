@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 广州市懒卷商贸有限公司（懒卷AI / lanjuanAI）. All rights reserved.
 # Licensed under the lanjuanAI Non-Commercial License. See LICENSE.
-"""官方源模型权重下载脚本（本仓库不包含、不分发任何第三方模型权重）。
+"""官方源模型权重与上游引擎准备脚本（本仓库不包含、不分发任何第三方模型权重）。
 
 用法示例：
-  python scripts/download_models.py --mode realtime     # 下载模式一（实时口播）所需官方权重
-  python scripts/download_models.py --mode interactive  # 下载模式二（互动直播）所需官方权重（含量化文字模型指引）
-  python scripts/download_models.py --mode all --source modelscope
+  python scripts/download_models.py --mode realtime --install-deps
+  python scripts/download_models.py --mode interactive --install-deps
+  python scripts/download_models.py --mode all --source modelscope --install-deps
 """
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,11 +19,22 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
+def check_system_tools(*, dry_run: bool = False) -> None:
+    missing = [tool for tool in ("git", "ffmpeg", "ffprobe") if shutil.which(tool) is None]
+    if missing:
+        msg = f"检测到缺少系统工具: {', '.join(missing)}。请先安装 Git 与 FFmpeg 并加入 PATH。"
+        if dry_run:
+            print(f"[警告] {msg}")
+        else:
+            print(f"[错误] {msg}", file=sys.stderr)
+            raise SystemExit(1)
+
+
 def _ensure_pkg(import_name: str, pip_name: str) -> None:
     try:
         __import__(import_name)
     except ImportError:
-        print(f"缺少依赖 `{pip_name}`，请先执行: pip install {pip_name}", file=sys.stderr)
+        print(f"缺少 Python 依赖 `{pip_name}`，请先执行: pip install {pip_name}", file=sys.stderr)
         raise SystemExit(1)
 
 
@@ -53,10 +65,20 @@ def _clone_if_missing(url: str, target_dir: Path) -> None:
     subprocess.run(["git", "clone", "--depth", "1", url, str(target_dir)], check=True)
 
 
-def download_realtime(source: str, dry_run: bool = False) -> None:
+def _install_upstream_reqs(req_file: Path, *, dry_run: bool = False) -> None:
+    if dry_run:
+        print(f"  [DRY-RUN] pip install -r {req_file}")
+        return
+    if req_file.is_file():
+        print(f"[Pip] 正在安装上游依赖: {req_file}")
+        subprocess.run([sys.executable, "-m", "pip", "install", "-r", str(req_file)], check=True)
+
+
+def download_realtime(source: str, *, install_deps: bool = False, dry_run: bool = False) -> None:
     print("=== 准备模式一 · 单卡实时口播（SoulX-FlashHead-1_3B Pro + Wan2.1 VAE + LightTAE） ===")
+    fh_dir = REPO_ROOT / "third_party/SoulX-FlashHead"
     tasks = [
-        ("git", "https://github.com/Soul-AILab/SoulX-FlashHead.git", REPO_ROOT / "third_party/SoulX-FlashHead", None),
+        ("git", "https://github.com/Soul-AILab/SoulX-FlashHead.git", fh_dir, None),
         ("git", "https://github.com/madebyollin/taehv.git", REPO_ROOT / "third_party/taehv", None),
         (
             "model",
@@ -72,7 +94,7 @@ def download_realtime(source: str, dry_run: bool = False) -> None:
         ),
         (
             "model",
-            "lightx2v/Autoencoders" if source == "modelscope" else "lightx2v/Autoencoders",
+            "lightx2v/Autoencoders",
             REPO_ROOT / "models/fast_vae",
             ["*lighttaew2_1_v2*"],
         ),
@@ -87,47 +109,49 @@ def download_realtime(source: str, dry_run: bool = False) -> None:
             _download_modelscope(ref, dst, patterns)
         else:
             _download_hf(ref, dst, patterns)
+    if install_deps:
+        _install_upstream_reqs(fh_dir / "requirements.txt", dry_run=dry_run)
 
 
-def download_interactive(source: str, dry_run: bool = False) -> None:
-    print("=== 准备模式二 · 单卡互动直播（原版 MiniMax-H3 + int8/nvfp4 + 4步加速 + 量化 Qwen3-VL） ===")
+def download_interactive(source: str, *, install_deps: bool = False, dry_run: bool = False) -> None:
+    print("=== 准备模式二 · 单卡互动直播（Wan2GP + 原版 MiniMax-H3 + 4步加速 + 量化 Qwen3-VL） ===")
     print(
-        "提示：使用 MiniMax-H3 前请先阅读 third_party_licenses/MiniMax-H3_ModelScope_LICENSE.txt "
+        "提示：使用 MiniMax-H3 与 Wan2GP 前请先阅读 third_party_licenses/MiniMax-H3_ModelScope_LICENSE.txt "
         "与 Wan2GP_LICENSE.txt，并遵守其地域及使用条款。"
     )
-    tasks = [
-        ("git", "https://github.com/deepbeepmeep/Wan2GP.git", REPO_ROOT / "third_party/Wan2GP", None),
-    ]
-    for kind, ref, dst, _ in tasks:
-        if dry_run:
-            print(f"  [DRY-RUN] {kind}: {ref} -> {dst}")
-        else:
-            _clone_if_missing(ref, dst)
+    wgp_dir = REPO_ROOT / "third_party/Wan2GP"
+    if dry_run:
+        print(f"  [DRY-RUN] git: https://github.com/deepbeepmeep/Wan2GP.git -> {wgp_dir}")
+    else:
+        _clone_if_missing("https://github.com/deepbeepmeep/Wan2GP.git", wgp_dir)
+    if install_deps:
+        _install_upstream_reqs(wgp_dir / "requirements.txt", dry_run=dry_run)
 
     print(
         "\n[模式二模型权重说明]\n"
-        "  1. 启动 Wan2GP 后选择 `minimax_h3_fl2va_pruned`（INT8 ConvRot / NVFP4），会自动从官方源下载对应权重：\n"
+        f"  1. 模式二已统一指向 Wan2GP 默认目录：{wgp_dir / 'ckpts'} 与 {wgp_dir / 'loras'}。\n"
+        "  2. 首次运行模式二（`WanGPSession`）时，Wan2GP 会自动按显卡架构拉取官方 MiniMax-H3 量化权重：\n"
         "     - 主模型：MiniMax-H3-FL2VA-pruned_rank8_int8_convrot.safetensors\n"
         "     - 4 步加速 LoRA：minimax_h3_lightx2v_fl2v_turbo_4step_alpha8_v1.2_768p_bf16.safetensors\n"
-        "     - 12GB 显存关键项：文字理解模型（Qwen3-VL-32B）请在 Wan2GP 权重选项中勾选**量化版本**（如 INT8 / GGUF Q2_K / NVFP4），\n"
-        "       切勿加载未量化的 BF16 原始文字模型。\n"
-        f"  2. 下载完成后确认权重路径位于 configs/interactive_h3_12gb.yaml 配置的 checkpoints_dir / loras_dir 中。\n"
-        f"  3. 当前选择的下载源: {source}\n"
+        "     - 量化文字模型（Qwen3-VL-32B）：RTX 50 系自动选 `nvfp4_awq,bf16`；RTX 40 系 / 12GB 显存自动回退 `gguf_q2_k,bf16` 或 `gguf_q4_k_m,bf16`。\n"
+        f"  3. 国内如直连 HuggingFace 较慢，可先配置 `HF_ENDPOINT=https://hf-mirror.com`（当前 source={source}）。\n"
     )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="懒卷AI 单卡实时直播引擎 · 官方权重拉取脚本")
+    parser = argparse.ArgumentParser(description="懒卷AI 单卡实时直播引擎 · 官方权重与上游依赖准备脚本")
     parser.add_argument("--mode", choices=("realtime", "interactive", "all"), required=True, help="选择要准备的模式")
     parser.add_argument("--source", choices=("modelscope", "huggingface"), default="modelscope", help="优先下载源（国内推荐 modelscope）")
+    parser.add_argument("--install-deps", action="store_true", help="克隆上游仓库后同时安装其 requirements.txt 依赖")
     parser.add_argument("--dry-run", action="store_true", help="仅打印下载计划，不实际下载")
     args = parser.parse_args()
 
+    check_system_tools(dry_run=args.dry_run)
     if args.mode in ("realtime", "all"):
-        download_realtime(args.source, dry_run=args.dry_run)
+        download_realtime(args.source, install_deps=args.install_deps, dry_run=args.dry_run)
     if args.mode in ("interactive", "all"):
-        download_interactive(args.source, dry_run=args.dry_run)
-    print("\n准备完成。请查看 README.md 启动 `python app.py`。")
+        download_interactive(args.source, install_deps=args.install_deps, dry_run=args.dry_run)
+    print("\n准备完成。可运行 `python app.py` 启动 WebUI，或 `python scripts/live_stream.py --help` 查看持续推流用法。")
     return 0
 
 

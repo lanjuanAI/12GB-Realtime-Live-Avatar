@@ -1,11 +1,18 @@
-# 懒卷AI 单卡实时直播引擎依赖（PyTorch 请按本机 CUDA 版本从官网安装）
-# 例如 CUDA 12.8 / 13.0: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+# 懒卷AI 单卡实时直播引擎核心依赖
+# 1. 请先按本机 CUDA 版本安装 PyTorch（例如 CUDA 12.8 / 13.0）：
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+# 2. 请先安装系统级 Git 与 FFmpeg（含 ffmpeg / ffprobe）并加入 PATH。
+# 3. 随后运行 `python scripts/download_models.py --mode all --install-deps` 自动安装上游引擎依赖。
 
 numpy>=1.26.0
 pillow>=10.0.0
 pyyaml>=6.0.1
 safetensors>=0.4.3
 soundfile>=0.12.1
+einops>=0.7.0
+transformers>=4.45.0
+diffusers>=0.31.0
+accelerate>=0.34.0
 gradio>=4.44.0
 modelscope>=1.18.0
 huggingface_hub>=0.25.0

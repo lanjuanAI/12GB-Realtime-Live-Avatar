@@ -1,6 +1,6 @@
 <h1 align="center">Go Live from a Home PC: Runs on a Single 12GB / 16GB GPU · Real-Time Live Streaming</h1>
 
-<p align="center"><b>No server farm, no cloud cluster — an open-source real-time streaming engine that runs on an ordinary gaming GPU.</b><br>Real-time talking · streaming output · auto chat replies · pre-rendered motions & singing | by lanjuanAI</p>
+<p align="center"><b>No server farm, no cloud cluster — a source-available (non-commercial) real-time live streaming engine that runs on an ordinary gaming GPU.</b><br>Real-time talking · streaming output · auto chat replies · pre-rendered motions & singing | by lanjuanAI</p>
 
 <p align="center"><a href="README.md">中文</a> | English</p>
 
@@ -13,7 +13,7 @@ An open-source live-streaming framework: give it a portrait and a voice, and it 
 | How it works | Generates and streams at the same time | Pre-render talks, daily replies, motion and singing clips before going live; loop them while live |
 | Chat replies | Fast — next sentence | Model stays loaded, replies generated on arrival and inserted seamlessly |
 | Motion / singing | Natural micro-expressions | ✅ Any action generated in real time from a prompt: dancing, eating, singing… frame-continuous |
-| GPU | Single 12GB+ (RTX 40/50) | Single 12GB+ (automatic VRAM/RAM model swapping, quantized text encoder) |
+| GPU | Single 12GB+ (RTX 40/50) | Single 12GB+ (Wan2GP / mmgp tiered VRAM offload + quantized Qwen3-VL) |
 | Base model | SoulX-FlashHead | MiniMax-H3 (quantized + accelerated) |
 
 Want higher resolution, 48/60 fps and faster reactions? Use lanjuanAI Cloud below — multi-GPU acceleration, no setup.
