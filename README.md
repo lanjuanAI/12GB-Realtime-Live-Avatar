@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>不用多卡服务器，不用租云机房｜普通游戏显卡就能跑的开源实时直播引擎</b><br>
-  实时口播 · 实时流式输出 · 弹幕自动回复 · 跳舞唱歌等任意动作 · 每一帧无缝衔接｜by 懒卷AI
+  实时口播 · 实时流式输出 · 弹幕自动回复 · 跳舞唱歌等任意动作 · 每一帧无缝衔接｜by 懒卷AI<br>
+  <sub>Run 1080P real-time live streaming &amp; interactive avatar on a single 12GB / 16GB consumer GPU (SoulX-FlashHead &amp; MiniMax-H3).</sub>
 </p>
 
 <p align="center">
@@ -16,7 +17,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-非商业许可（禁商用）-red?style=flat" alt="License"></a>
 </p>
 
-<p align="center">中文 | <a href="README_EN.md">English</a></p>
+<p align="center"><b>简体中文</b> | <a href="README_EN.md">English (Full Documentation)</a></p>
 
 ---
 
