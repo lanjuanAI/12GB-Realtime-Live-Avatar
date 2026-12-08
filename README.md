@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://pdd.lanjuan.xin/ai/#/enterprise"><img src="https://img.shields.io/badge/官网-懒卷AI-ff6a00?style=flat" alt="官网"></a>
   <a href="https://pdd.lanjuan.xin/ai/#/enterprise"><img src="https://img.shields.io/badge/免显卡云端体验-¥3.98%2F小时起-2ea44f?style=flat" alt="云端体验"></a>
+  <a href="https://www.bilibili.com/video/BV1FGkozSE9K"><img src="https://img.shields.io/badge/B站演示-1分钟三档同屏对比-fb7299?style=flat&logo=bilibili&logoColor=white" alt="B站演示"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-非商业许可（禁商用）-red?style=flat" alt="License"></a>
 </p>
 
@@ -27,7 +28,7 @@
 
 <p align="center">
   左：一档 540P 纯口播 · 中：二档 720P 48fps 高清互动 · 右：三档 1080P 60fps 旗舰<br>
-  ▶ <a href="assets/tier_compare_full_with_audio.mp4">点这里看 1 分钟完整带声版</a>
+  ▶ <a href="https://www.bilibili.com/video/BV1FGkozSE9K">B站高清直看（1 分钟带声完整版）</a>　·　<a href="assets/tier_compare_full_with_audio.mp4">仓库内直下 MP4</a>
 </p>
 
 ### 真实开播录屏：唱歌 + 弹幕互动
@@ -199,6 +200,7 @@ python app.py
 - 技术交流：1361705661@qq.com
 - 商业授权 / 私有化部署 / 代理合作：1361705661@qq.com
 - 官网：https://pdd.lanjuan.xin/ai/#/enterprise
+- B站官方演示：[懒卷AI（三档对比视频）](https://www.bilibili.com/video/BV1FGkozSE9K)
 
 ## 路线图
 

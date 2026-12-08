@@ -19,7 +19,7 @@ An open-source live-streaming framework: give it a portrait and a voice, and it 
 Want higher resolution, 48/60 fps and faster reactions? Use lanjuanAI Cloud below — multi-GPU acceleration, no setup.
 ## lanjuanAI Cloud
 
-Built-in cloud switch, zero GPU: Tier 1 talking 540P **¥3.98/h** · Tier 2 real-time interactive 720P 48fps **¥9.98/h** · Tier 3 flagship 1080P 60fps **¥19.98/h**. 👉 [Try it](https://pdd.lanjuan.xin/ai/#/enterprise)
+Built-in cloud switch, zero GPU: Tier 1 talking 540P **¥3.98/h** · Tier 2 real-time interactive 720P 48fps **¥9.98/h** · Tier 3 flagship 1080P 60fps **¥19.98/h**. 👉 [Try it](https://pdd.lanjuan.xin/ai/#/enterprise) · [Watch 1-min 3-tier comparison video on Bilibili](https://www.bilibili.com/video/BV1FGkozSE9K)
 
 ## Watermark & License (Non-Commercial Only)
 
